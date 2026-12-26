@@ -3,7 +3,7 @@ const fresh = new URL(import.meta.url).search;
 const [{ GAMES, forget, press, remembers }, { HallRoom, cleanCode, newCode }] = await Promise.all([import(`./games.js${fresh}`), import(`./room.js${fresh}`)]);
 
 // 頁面結構和程式要成對。改了 index.html 的元素或樣式名稱時，兩邊的數字一起加一；對不上就重新拿一次頁面
-const UI = '3';
+const UI = '4';
 if (document.documentElement.dataset.ui !== UI && !location.search.includes(`ui=${UI}`)) {
   location.replace(`${location.pathname}?ui=${UI}${location.hash}`);
   await new Promise(() => {});
@@ -199,11 +199,32 @@ $('leave').addEventListener('click', leave);
 $('switch').addEventListener('click', () => { picking = !picking; render(); });
 $('again').addEventListener('click', openGame);
 $('invite').addEventListener('click', async () => {
-  const url = `${location.origin}${location.pathname}#${room.code}`;
+  const url = `${location.origin}/index.html#${room.code}`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: '遊戲廳', text: `來玩遊戲，房號 ${room.code}`, url }); } catch { /* 使用者取消 */ } return; }
   try { await navigator.clipboard.writeText(url); toast('邀請連結已複製，貼給朋友就能加入'); } catch { toast(url); }
 });
 addEventListener('hashchange', () => { if (!room) render(); });
+
+/* ---------- 安裝成 App ---------- */
+
+// 能直接跳安裝視窗的瀏覽器就直接跳，其他的告訴使用者按哪裡
+const ua = navigator.userAgent;
+const howTo = /Line\/|FBA[NV]|Instagram/.test(ua) ? '這裡不能安裝，請用 Chrome 或 Safari 打開這個網址'
+  : /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? '按瀏覽器的「分享」，再選「加入主畫面」'
+  : /SamsungBrowser/.test(ua) ? '按瀏覽器選單的「新增頁面至」，再選「主螢幕」'
+  : /Macintosh.*Version\/.*Safari/.test(ua) ? '按上方選單的「檔案」，再選「加入 Dock」' : '';
+const showInstall = () => { $('install').hidden = matchMedia('(display-mode: standalone)').matches || !(window.installPrompt || howTo); };
+addEventListener('installable', showInstall);
+addEventListener('appinstalled', () => { window.installPrompt = null; $('install').hidden = true; });
+$('install').addEventListener('click', async () => {
+  const ask = window.installPrompt;
+  if (!ask) { toast(howTo); return; }
+  window.installPrompt = null; // 每個通知只能用一次，取消後瀏覽器會再給新的
+  await ask.prompt();
+  showInstall();
+});
+showInstall();
+navigator.serviceWorker?.register('/sw.js', { scope: '/index.html' }).catch(() => {});
 
 const saved = store.get(sessionStorage, HERE);
 const invited = cleanCode(location.hash.slice(1));
