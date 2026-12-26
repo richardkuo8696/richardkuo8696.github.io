@@ -16,7 +16,7 @@ const hash = (win, pattern) => pattern.exec(win.location.hash)?.[1] ?? null;
 export const GAMES = {
   'taiwan-tycoon': {
     name: '環島大亨', url: '/taiwan-tycoon/',
-    line: '大富翁。繞台灣買地蓋樓收過路費', who: '最多 6 人', talk: '可語音', color: '#17464b', focus: '50% 30%',
+    line: '大富翁。買地蓋樓收過路費', who: '最多 6 人', talk: '可語音', color: '#17464b', focus: '50% 50%',
     link: (c) => `#${c}`, code: (win) => hash(win, /^#([A-Z0-9]{5})$/),
     create: ['開房間，找朋友玩'], join: ['加入房間'],
     saved: ['tycoon.session'], resumes: true,
@@ -32,7 +32,7 @@ export const GAMES = {
   },
   'avalon-village': {
     name: '阿瓦隆', url: '/avalon-village/',
-    line: '組隊出任務，揪出混進隊伍的壞人', who: '5 到 10 人', talk: '可語音和視訊', color: '#24510f', focus: '50% 45%',
+    line: '組隊出任務，揪出壞人', who: '5 到 10 人', talk: '可語音和視訊', color: '#24510f', focus: '50% 45%',
     link: (c) => `#r=${c}`, code: (win) => hash(win, /^#r=([a-z2-9]{6,12})$/),
     create: ['開房間'], join: ['進村'],
     saved: [], resumes: false,

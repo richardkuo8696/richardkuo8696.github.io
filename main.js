@@ -1,5 +1,13 @@
-import { GAMES, forget, press, remembers } from './games.js';
-import { HallRoom, cleanCode, newCode } from './room.js';
+// 帶著和自己一樣的 ?t= 去拿另外兩個檔案，三個檔案才會是同一版
+const fresh = new URL(import.meta.url).search;
+const [{ GAMES, forget, press, remembers }, { HallRoom, cleanCode, newCode }] = await Promise.all([import(`./games.js${fresh}`), import(`./room.js${fresh}`)]);
+
+// 頁面結構和程式要成對。改了 index.html 的元素或樣式名稱時，兩邊的數字一起加一；對不上就重新拿一次頁面
+const UI = '3';
+if (document.documentElement.dataset.ui !== UI && !location.search.includes(`ui=${UI}`)) {
+  location.replace(`${location.pathname}?ui=${UI}${location.hash}`);
+  await new Promise(() => {});
+}
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -17,7 +25,9 @@ $('games').append(...Object.entries(GAMES).map(([id, g]) => {
   const a = el('a', 'game'), arch = el('div', 'arch'), sign = el('div', 'sign');
   a.href = g.url; a.dataset.game = id; a.setAttribute('aria-label', `${g.name}，${g.line}，${g.who}，${g.talk}`);
   a.style.setProperty('--c', g.color); a.style.setProperty('--p', g.focus);
-  arch.append(pic(`img/${id}.webp`, 'view'), pic(`img/gate-${id}.webp`, 'frame'), el('div', 'votes'));
+  const gate = pic(`img/gate-${id}.webp`, 'frame');
+  gate.addEventListener('error', () => { gate.src = 'img/gate-default.webp'; }, { once: true });
+  arch.append(pic(`img/${id}.webp`, 'view'), gate, el('div', 'votes'));
   const who = el('p', 'who', g.who); who.append(el('span', 'talk', `，${g.talk}`));
   sign.append(el('p', 'line', g.line), who, el('span', 'go'));
   a.append(arch, logo(g.name), sign);
@@ -161,7 +171,7 @@ function render() {
     $('hint').textContent = room.hosting
       ? (picking ? '選了新的遊戲，大家會一起換過去，目前這局會結束' : '點一款遊戲，房間裡的人會一起進去')
       : '點你想玩的遊戲讓大家知道，房主選好後會自動帶你進去';
-  } else $('hint').textContent = invited ? '輸入名字就能加入朋友的房間' : '開一個房間，朋友進來後一起玩，換遊戲不用重新加入';
+  } else $('hint').textContent = invited ? '輸入名字就能加入朋友的房間' : '開房間找朋友，換遊戲不用重新加入';
   for (const a of document.querySelectorAll('.game')) {
     const votes = inRoom ? s.members.filter((m) => m.wish === a.dataset.game) : [];
     const box = a.querySelector('.votes');
