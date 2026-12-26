@@ -7,19 +7,40 @@ const store = {
   get(area, k) { try { return JSON.parse(area.getItem(k)); } catch { return null; } },
   set(area, k, v) { try { v == null ? area.removeItem(k) : area.setItem(k, JSON.stringify(v)); } catch { /* 無痕模式 */ } },
 };
-const HERE = 'game-hall.room', NAME = 'game-hall.name', ROUND = 'game-hall.round';
+const HERE = 'game-hall.room', NAME = 'game-hall.name', ROUND = 'game-hall.round', LOOK = 'game-hall.look';
 // 選單由 games.js 產生，新增遊戲只要在那裡加一筆
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+const pic = (src, cls = '') => { const i = el('img', cls); i.src = src; i.alt = ''; i.draggable = false; return i; };
+const logo = (text) => { const h = el('h2', 'logo'); h.append(...[...text].map((c) => el('span', '', c))); return h; };
 $('games').classList.toggle('many', Object.keys(GAMES).length > 4);
 $('games').append(...Object.entries(GAMES).map(([id, g]) => {
-  const a = el('a', 'game'), img = el('img', ''), info = el('div', '');
-  a.href = g.url; a.dataset.game = id;
+  const a = el('a', 'game'), arch = el('div', 'arch'), sign = el('div', 'sign');
+  a.href = g.url; a.dataset.game = id; a.setAttribute('aria-label', `${g.name}，${g.line}，${g.who}，${g.talk}`);
   a.style.setProperty('--c', g.color); a.style.setProperty('--p', g.focus);
-  img.src = `img/${id}.webp`; img.alt = '';
-  info.append(el('h2', '', g.name), el('p', '', g.line), el('p', 'who', g.who), el('p', 'votes'));
-  a.append(img, info, el('span', 'go'));
+  arch.append(pic(`img/${id}.webp`, 'view'), pic(`img/gate-${id}.webp`, 'frame'), el('div', 'votes'));
+  const who = el('p', 'who', g.who); who.append(el('span', 'talk', `，${g.talk}`));
+  sign.append(el('p', 'line', g.line), who, el('span', 'go'));
+  a.append(arch, logo(g.name), sign);
   return a;
 }));
+
+// 站在廣場上的小人，和女巫鎮的角色同一批。點自己的小人可以換
+const FOLK = ['girl', 'farmer', 'teller', 'strong', 'child', 'judge', 'maid', 'doctor', 'tailor', 'housewife', 'minister', 'beggar'];
+const folkPic = (look) => pic(`img/folk/${FOLK[look] ?? FOLK[0]}.webp`);
+const CROWN = '<svg viewBox="0 0 34 26" aria-hidden="true"><path d="M4 22 2 6l8 6 7-10 7 10 8-6-2 16z" fill="#ffd34d" stroke="#2a1b3d" stroke-width="3" stroke-linejoin="round"/></svg>';
+function person(m, host) {
+  const li = el('li', `folk${m.id === room.you ? ' me' : ''}`);
+  li.style.setProperty('--d', `${-(m.id * 0.7) % 2.4}s`);
+  if (host) { li.insertAdjacentHTML('afterbegin', CROWN); li.title = '房主'; }
+  const body = folkPic(m.look);
+  if (m.id === room.you) {
+    const b = el('button', ''); b.type = 'button'; b.setAttribute('aria-label', '換一個角色'); b.append(body);
+    b.addEventListener('click', () => { const next = (m.look + 1) % FOLK.length; store.set(localStorage, LOOK, next); room.dress(next); });
+    li.append(b);
+  } else li.append(body);
+  li.append(el('b', '', m.name));
+  return li;
+}
 
 let room = null;
 let frame = null;
@@ -28,6 +49,8 @@ let picking = false;
 
 $('name').value = store.get(localStorage, NAME) ?? '';
 const nameNow = () => { const n = $('name').value.trim(); store.set(localStorage, NAME, n); return n || '旅客'; };
+
+function lookNow() { let n = store.get(localStorage, LOOK); if (!FOLK[n]) store.set(localStorage, LOOK, n = Math.floor(Math.random() * FOLK.length)); return n; }
 
 let toastTimer;
 function toast(text) {
@@ -40,7 +63,7 @@ function toast(text) {
 async function open({ code, host, saved }) {
   if (room) return;
   const pid = saved?.pid ?? crypto.randomUUID();
-  const mine = room = new HallRoom({ code, name: saved?.name ?? nameNow(), pid, state: saved?.state });
+  const mine = room = new HallRoom({ code, name: saved?.name ?? nameNow(), pid, state: saved?.state, look: lookNow() });
   mine.addEventListener('state', () => { if (room === mine) { body.classList.remove('lost'); save(); render(); } });
   mine.addEventListener('lost', () => { if (room === mine) body.classList.add('lost'); });
   mine.addEventListener('end', (e) => { if (room === mine) { reset(); toast({ full: '房間滿了', moved: '這個房間在別的分頁打開了' }[e.detail] ?? '已離開房間'); } });
@@ -125,9 +148,14 @@ function render() {
   const invited = !inRoom && cleanCode(location.hash.slice(1));
   $('create').textContent = invited ? `加入房間 ${invited}` : '開房間';
   $('byCode').hidden = !!invited;
+  const crowd = JSON.stringify(inRoom ? [room.you, s.members.map((m) => [m.id, m.name, m.look])] : 0);
+  if (crowd !== render.crowd) { // 有變才重畫，動作才不會一直重來
+    render.crowd = crowd;
+    $('people').replaceChildren(...(inRoom ? s.members.map((m, i) => person(m, i === 0))
+      : [0, 2, 3, 1].map((n, i) => { const li = el('li', 'folk'); li.style.setProperty('--d', `${-i * 0.6}s`); li.append(folkPic(n)); return li; })));
+  }
   if (inRoom) {
     $('roomCode').textContent = room.code;
-    $('people').replaceChildren(...s.members.map((m, i) => el('li', m.id === room.you ? 'me' : '', m.name + (i === 0 ? '（房主）' : ''))));
     $('count').textContent = `${s.members.length} 人`;
     $('switch').textContent = picking ? '回到遊戲' : '換遊戲';
     $('hint').textContent = room.hosting
@@ -135,8 +163,10 @@ function render() {
       : '點你想玩的遊戲讓大家知道，房主選好後會自動帶你進去';
   } else $('hint').textContent = invited ? '輸入名字就能加入朋友的房間' : '開一個房間，朋友進來後一起玩，換遊戲不用重新加入';
   for (const a of document.querySelectorAll('.game')) {
-    const votes = inRoom ? s.members.filter((m) => m.wish === a.dataset.game).map((m) => m.name) : [];
-    a.querySelector('.votes').textContent = votes.length ? `${votes.join('、')}想玩` : '';
+    const votes = inRoom ? s.members.filter((m) => m.wish === a.dataset.game) : [];
+    const box = a.querySelector('.votes');
+    box.replaceChildren(...votes.map((m) => folkPic(m.look)));
+    box.title = votes.length ? `${votes.map((m) => m.name).join('、')}想玩` : '';
     a.classList.toggle('mine', inRoom && room.me?.wish === a.dataset.game);
     a.querySelector('.go').textContent = !inRoom ? '直接進入' : room.hosting ? '一起玩' : room.me?.wish === a.dataset.game ? '已選' : '想玩';
   }

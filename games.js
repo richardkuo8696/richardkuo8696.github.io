@@ -1,7 +1,7 @@
 // 大廳和各遊戲之間的約定都寫在這裡。遊戲本身不知道大廳存在，也不需要為大廳改程式。
 //
 // url      遊戲的網址，必須和大廳同一個網域，大廳才讀得到房號
-// line、who、color、focus  選單上的介紹、人數、底色、圖片對準的位置；圖片放 img/<遊戲代號>.webp
+// line、who、talk、color、focus  選單上的介紹、人數、通話方式、底色、圖片對準的位置；圖片放 img/<遊戲代號>.webp
 // link     用房號組出邀請連結，和遊戲自己「分享連結」給的一樣
 // code     從正在玩的視窗讀出房號，還沒開好房間時回傳 null
 // create   房主開房要依序按的按鈕文字，大廳會代按；文字對不上時，房主自己按也可以
@@ -16,7 +16,7 @@ const hash = (win, pattern) => pattern.exec(win.location.hash)?.[1] ?? null;
 export const GAMES = {
   'taiwan-tycoon': {
     name: '環島大亨', url: '/taiwan-tycoon/',
-    line: '大富翁。繞台灣一圈，買地蓋樓收過路費', who: '最多 6 人，可語音', color: '#17464b', focus: '50% 30%',
+    line: '大富翁。繞台灣買地蓋樓收過路費', who: '最多 6 人', talk: '可語音', color: '#17464b', focus: '50% 30%',
     link: (c) => `#${c}`, code: (win) => hash(win, /^#([A-Z0-9]{5})$/),
     create: ['開房間，找朋友玩'], join: ['加入房間'],
     saved: ['tycoon.session'], resumes: true,
@@ -24,7 +24,7 @@ export const GAMES = {
   },
   'witch-town': {
     name: '女巫鎮', url: '/witch-town/',
-    line: '找出躲在朋友裡的女巫', who: '4 到 12 人，可語音和視訊', color: '#3a2152', focus: '50% 45%',
+    line: '找出躲在朋友裡的女巫', who: '4 到 12 人', talk: '可語音和視訊', color: '#3a2152', focus: '50% 45%',
     link: (c) => `#${c}`, code: (win) => hash(win, /^#(\d{6})$/),
     create: ['和朋友玩', '開新房間'], join: ['進去'],
     saved: ['wt-room'], resumes: false,
@@ -32,7 +32,7 @@ export const GAMES = {
   },
   'avalon-village': {
     name: '阿瓦隆', url: '/avalon-village/',
-    line: '組隊出任務，揪出混進隊伍的壞人', who: '5 到 10 人，可語音和視訊', color: '#24510f', focus: '50% 45%',
+    line: '組隊出任務，揪出混進隊伍的壞人', who: '5 到 10 人', talk: '可語音和視訊', color: '#24510f', focus: '50% 45%',
     link: (c) => `#r=${c}`, code: (win) => hash(win, /^#r=([a-z2-9]{6,12})$/),
     create: ['開房間'], join: ['進村'],
     saved: [], resumes: false,
@@ -40,7 +40,7 @@ export const GAMES = {
   },
   'eclipse-village': {
     name: '月蝕村', url: '/eclipse-village/',
-    line: '狼人殺。一個晚上，找出藏在村裡的狼人', who: '最多 12 人，可語音和視訊', color: '#1b2160', focus: '50% 45%',
+    line: '狼人殺。一個晚上，找出藏在村裡的狼人', who: '最多 12 人', talk: '可語音和視訊', color: '#1b2160', focus: '50% 45%',
     link: (c) => `#${c}`, code: (win) => read(win.sessionStorage, 'eclipse-village:session')?.code ?? null,
     create: ['開房間'], join: ['進村'],
     saved: ['eclipse-village:session'], resumes: true,

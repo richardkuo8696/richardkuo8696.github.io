@@ -4,16 +4,18 @@ const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LOST = 20000;   // 這麼久沒消息就當作斷線
 const RETURN = 9000;  // 房主沒道別就消失時，先等他重新整理回來
 export const MAX = 12;
+const LOOKS = 12;     // 角色數量，和 main.js 的 FOLK 一樣多
 
 export const cleanCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map((n) => LETTERS[n % LETTERS.length]).join('');
 const cleanName = (s) => [...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, 8).join('') || '旅客';
+const cleanLook = (n) => (Number.isInteger(n) && n >= 0 && n < LOOKS ? n : 0);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class HallRoom extends EventTarget {
-  constructor({ code, name, pid, state }) {
+  constructor({ code, name, pid, state, look = 0 }) {
     super();
-    this.code = code; this.name = cleanName(name); this.pid = pid;
+    this.code = code; this.name = cleanName(name); this.pid = pid; this.look = look;
     this.state = state ?? { round: null, game: null, gameCode: null, members: [] };
     this.hosting = false; this.you = null; this.closed = false;
     this.links = new Map(); // 房主端：conn -> 成員
@@ -45,7 +47,7 @@ export class HallRoom extends EventTarget {
     this.#keep(peer);
     peer.on('connection', (conn) => this.#accept(conn));
     peer.on('error', (e) => { if (e.type === 'unavailable-id' && this.peer === peer) { this.#drop(); this.#recover(0); } }); // 別人已經接手
-    this.self = { id: 1, name: this.name, wish: this.self?.wish ?? null };
+    this.self = { id: 1, name: this.name, look: this.look, wish: this.self?.wish ?? null };
     this.nextId = 2;
     this.#sync();
   }
@@ -59,10 +61,13 @@ export class HallRoom extends EventTarget {
         const pid = String(m.pid ?? '');
         for (const [old, who] of this.links) if (who.pid === pid) { old.send({ t: 'end', why: 'moved' }); this.links.delete(old); }
         if (this.links.size + 1 >= MAX) { conn.send({ t: 'end', why: 'full' }); return; }
-        me = { id: this.nextId++, pid, name: cleanName(m.name), wish: null };
+        me = { id: this.nextId++, pid, name: cleanName(m.name), look: cleanLook(m.look), wish: null };
+        const taken = new Set([this.self, ...this.links.values()].map((x) => x.look));
+        for (let k = 0; k < LOOKS && taken.has(me.look); k++) me.look = (me.look + 1) % LOOKS; // 剛進來時不和別人撞角色
         this.links.set(conn, me);
         this.#sync();
       } else if (m.t === 'wish' && me) { me.wish = typeof m.game === 'string' ? m.game.slice(0, 40) : null; this.#sync(); }
+      else if (m.t === 'look' && me) { me.look = cleanLook(m.look); this.#sync(); }
       else if (m.t === 'bye') gone();
     });
     const gone = () => { if (this.links.delete(conn)) this.#sync(); conn.close(); };
@@ -70,7 +75,7 @@ export class HallRoom extends EventTarget {
     conn.on('error', gone);
   }
   #sync() {
-    const show = ({ id, name, wish }) => ({ id, name, wish });
+    const show = ({ id, name, look, wish }) => ({ id, name, look, wish });
     this.state = { ...this.state, members: [this.self, ...this.links.values()].map(show) };
     this.you = 1;
     for (const [conn, who] of this.links) if (conn.open) conn.send({ t: 'state', state: this.state, you: who.id });
@@ -101,7 +106,7 @@ export class HallRoom extends EventTarget {
       const conn = this.conn = peer.connect(PREFIX + this.code, { reliable: true });
       const timer = setTimeout(() => reject({ type: 'timeout' }), 12000);
       peer.on('error', (e) => { if (e.type === 'peer-unavailable') { clearTimeout(timer); reject(e); } });
-      conn.on('open', () => conn.send({ t: 'hello', name: this.name, pid: this.pid }));
+      conn.on('open', () => conn.send({ t: 'hello', name: this.name, pid: this.pid, look: this.look }));
       conn.on('data', (m) => {
         if (this.conn !== conn || !m) return;
         this.heard = Date.now();
@@ -138,6 +143,11 @@ export class HallRoom extends EventTarget {
 
   wish(game) {
     if (this.hosting) { this.self.wish = game; this.#sync(); } else if (this.conn?.open) this.conn.send({ t: 'wish', game });
+  }
+  /** 換角色 */
+  dress(look) {
+    this.look = look;
+    if (this.hosting) { this.self.look = look; this.#sync(); } else if (this.conn?.open) this.conn.send({ t: 'look', look });
   }
   get me() { return this.state.members.find((m) => m.id === this.you); }
 
