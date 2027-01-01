@@ -12,13 +12,14 @@
 // setName  把大廳的名字填進遊戲記住名字的地方
 const read = (area, key) => { try { return JSON.parse(area.getItem(key)); } catch { return null; } };
 const merge = (key, patch) => { try { localStorage.setItem(key, JSON.stringify({ ...read(localStorage, key), ...patch })); } catch { /* 無痕模式 */ } };
-const hash = (win, pattern) => pattern.exec(win.location.hash)?.[1] ?? null;
+/** 房號是 4 位數字；更新前開的房間還是舊的長房號，也要認得 */
+const hash = (win, start = '#') => (win.location.hash.startsWith(start) ? /^\w{4,}$/.exec(win.location.hash.slice(start.length))?.[0] ?? null : null);
 
 export const GAMES = {
   'taiwan-tycoon': {
     name: '大富翁', url: '/taiwan-tycoon/',
-    line: '買地蓋樓收過路費', who: '2–6', color: '#17464b', focus: '50% 50%',
-    link: (c) => `#${c}`, code: (win) => hash(win, /^#([A-Z0-9]{5})$/),
+    line: '買地蓋樓收過路費', who: '2–10', color: '#17464b', focus: '50% 50%',
+    link: (c) => `#${c}`, code: (win) => hash(win),
     create: ['開房間，找朋友玩'], join: ['加入房間'],
     saved: ['tycoon.session'], resumes: 'tycoon.session',
     setName: (n) => { try { localStorage.setItem('tycoon.name', n); } catch { /* 無痕模式 */ } },
@@ -26,7 +27,7 @@ export const GAMES = {
   'witch-town': {
     name: '女巫鎮', url: '/witch-town/',
     line: '找出躲在朋友裡的女巫', who: '4–12', color: '#3a2152', focus: '50% 45%',
-    link: (c) => `#${c}`, code: (win) => hash(win, /^#(\d{6})$/),
+    link: (c) => `#${c}`, code: (win) => hash(win),
     create: ['和朋友玩', '開新房間'], join: ['進去'],
     saved: ['wt-room'], resumes: null,
     setName: (n) => merge('witch-town', { name: n }),
@@ -34,7 +35,7 @@ export const GAMES = {
   'avalon-village': {
     name: '阿瓦隆', url: '/avalon-village/',
     line: '組隊出任務，揪出壞人', who: '5–10', color: '#24510f', focus: '50% 45%',
-    link: (c) => `#r=${c}`, code: (win) => hash(win, /^#r=([a-z2-9]{6,12})$/),
+    link: (c) => `#r=${c}`, code: (win) => hash(win, '#r='),
     create: ['開房間'], join: ['進村'],
     saved: [], resumes: null,
     setName: (n) => merge('avl-me', { avatar: read(localStorage, 'avl-me')?.avatar ?? Math.floor(Math.random() * 10), name: n }),
@@ -43,14 +44,18 @@ export const GAMES = {
     name: '狼人', url: '/eclipse-village/',
     line: '一個晚上，找出藏在村裡的狼人', who: '3–12', color: '#1b2160', focus: '50% 45%',
     link: (c) => `#${c}`, code: (win) => read(win.sessionStorage, 'eclipse-village:session')?.code ?? null,
-    create: ['開房間'], join: ['進村'],
+    create: ['開房間'], join: [['進村', '加入']],
     saved: ['eclipse-village:session'], resumes: 'eclipse-village:session',
-    setName: (n) => merge('eclipse-village:profile', { name: n }),
+    // 教學動畫會蓋住開房間的按鈕，大家就一直等；從大廳進去時先跳過，遊戲的「怎麼玩」裡還看得到
+    setName: (n) => {
+      merge('eclipse-village:profile', { name: n });
+      try { localStorage.setItem('eclipse-village:intro-seen', JSON.stringify([...new Set([...(read(localStorage, 'eclipse-village:intro-seen') ?? []), 'short'])])); } catch { /* 無痕模式 */ }
+    },
   },
   'istanbul-nights': {
     name: '伊斯坦堡', url: '/istanbul-nights/',
     line: '進貨賣貨，搶先點亮你的店', who: '2–6', color: '#4a1d4f', focus: '40% 50%',
-    link: (c) => `?room=${c}`, code: (win) => /[?&]room=(\d{6})/.exec(win.location.search)?.[1] ?? null,
+    link: (c) => `?room=${c}`, code: (win) => /[?&]room=(\d{4,})/.exec(win.location.search)?.[1] ?? null,
     create: ['開房間'], join: ['加入'],
     saved: ['ist-room', 'ist-join'], resumes: 'ist-room',
     setName: (n) => merge('istanbul-lamps', { name: n }),
@@ -58,7 +63,7 @@ export const GAMES = {
   'monsoon-wharf': {
     name: '馬尼拉', url: '/monsoon-wharf/',
     line: '派人押船，賭哪艘先進港', who: '2–6', color: '#1d5a50', focus: '50% 50%',
-    link: (c) => `#${c}`, code: (win) => hash(win, /^#([A-Z0-9]{5})$/),
+    link: (c) => `#${c}`, code: (win) => hash(win),
     create: [['開房間', '和家人一起玩']], join: ['加入'],
     saved: ['wharf.session'], resumes: 'wharf.session',
     setName: (n) => { try { localStorage.setItem('wharf.name', n); } catch { /* 無痕模式 */ } },

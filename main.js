@@ -1,9 +1,9 @@
 // 帶著和自己一樣的 ?t= 去拿另外兩個檔案，三個檔案才會是同一版
 const fresh = new URL(import.meta.url).search;
-const [{ GAMES, forget, press, remembers }, { HallRoom, cleanCode, newCode }] = await Promise.all([import(`./games.js${fresh}`), import(`./room.js${fresh}`)]);
+const [{ GAMES, forget, press, remembers }, { HallRoom, cleanCode, invitedCode, newCode }] = await Promise.all([import(`./games.js${fresh}`), import(`./room.js${fresh}`)]);
 
 // 頁面結構和程式要成對。改了 index.html 的元素或樣式名稱時，兩邊的數字一起加一；對不上就重新拿一次頁面
-const UI = '5';
+const UI = '6';
 if (document.documentElement.dataset.ui !== UI && !location.search.includes(`ui=${UI}`)) {
   location.replace(`${location.pathname}?ui=${UI}${location.hash}`);
   await new Promise(() => {});
@@ -137,7 +137,7 @@ function openGame() {
   mine.allow = 'microphone; camera; autoplay; fullscreen; screen-wake-lock; clipboard-write; web-share';
   mine.src = game.url + (gameCode ? game.link(gameCode) : '');
   curtain(id);
-  mine.addEventListener('load', () => { mine.contentWindow?.focus(); if (frame === mine) $('wait').className = 'open'; });
+  mine.addEventListener('load', () => { mine.contentWindow?.focus(); for (const t of ['focusin', 'focusout']) mine.contentDocument?.addEventListener(t, () => setTimeout(typing, 50)); if (frame === mine) $('wait').className = 'open'; });
   $('game').append(mine);
   playing = { round, code: gameCode };
   store.set(sessionStorage, ROUND, `${round}/${gameCode}`);
@@ -154,6 +154,19 @@ setInterval(() => {
   room.setGameCode(code);
 }, 400);
 
+// 手機鍵盤只會蓋住畫面，不會讓遊戲視窗變小，遊戲自己也不知道。打字的地方被蓋到時，把整個遊戲往上推到看得見
+const view = window.visualViewport;
+function typing() {
+  if (!frame) return;
+  let box = null;
+  try { const a = frame.contentDocument.activeElement; if (a?.matches('input:not([type=checkbox]):not([type=range]), textarea')) box = (a.closest('form') ?? a).getBoundingClientRect(); } catch { /* 遊戲還在載入 */ }
+  const area = $('game').getBoundingClientRect(), bottom = view.offsetTop + view.height;
+  const hidden = box && innerHeight - view.height * view.scale > 100 ? area.top + box.bottom + 10 - bottom : 0;
+  frame.style.transform = hidden > 0 ? `translateY(${-Math.round(hidden)}px)` : '';
+}
+view?.addEventListener('resize', typing);
+view?.addEventListener('scroll', typing);
+
 /* ---------- 畫面 ---------- */
 
 function render() {
@@ -166,7 +179,7 @@ function render() {
   body.classList.toggle('host', !!room?.hosting);
   body.classList.toggle('playing', inGame && !picking);
   body.classList.toggle('picking', picking);
-  const invited = !inRoom && cleanCode(location.hash.slice(1));
+  const invited = !inRoom && invitedCode(location.hash);
   $('create').textContent = invited ? `加入 ${invited}` : '開房間';
   $('byCode').hidden = !!invited;
   $('people').replaceChildren(...(inRoom ? s.members.map((m, i) => person(m, i === 0)) : []));
@@ -197,11 +210,12 @@ for (const a of document.querySelectorAll('.game')) a.addEventListener('click', 
 });
 $('enter').addEventListener('submit', (e) => {
   e.preventDefault();
-  const invited = cleanCode(location.hash.slice(1));
+  const invited = invitedCode(location.hash);
   if (invited) open({ code: invited }); else open({ code: newCode(), host: true });
 });
-const joinTyped = () => { const code = cleanCode($('code').value); if (code.length === 5) open({ code }); else toast('房號是 5 個英文或數字'); };
+const joinTyped = () => { const code = cleanCode($('code').value); if (code.length === 4) open({ code }); else toast('房號是 4 位數字'); };
 $('join').addEventListener('click', joinTyped);
+$('code').addEventListener('input', () => { const c = $('code'); c.value = cleanCode(c.value); if (c.value.length === 4) { c.blur(); joinTyped(); } });
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); joinTyped(); } });
 $('leave').addEventListener('click', leave);
 $('switch').addEventListener('click', () => { picking = !picking; render(); });
@@ -235,6 +249,6 @@ showInstall();
 navigator.serviceWorker?.register('/sw.js', { scope: '/index.html' }).catch(() => {});
 
 const saved = store.get(sessionStorage, HERE);
-const invited = cleanCode(location.hash.slice(1));
+const invited = invitedCode(location.hash);
 if (saved && Date.now() - saved.at < 6 * 3600e3 && (!invited || invited === saved.code)) open({ code: saved.code, host: saved.host, saved });
 render();

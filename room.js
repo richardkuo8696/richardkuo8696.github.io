@@ -1,13 +1,15 @@
 // 大廳的房間。第一位（房主）的瀏覽器保管狀態，其他人連到他；房主不見了就由下一位接手，房號不變。
 const PREFIX = 'game-hall-v1-';
-const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LOST = 20000;   // 這麼久沒消息就當作斷線
 const RETURN = 9000;  // 房主沒道別就消失時，先等他重新整理回來
 export const MAX = 12;
 const LOOKS = 12;     // 角色數量，和 main.js 的 FOLK 一樣多
 
-export const cleanCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-export const newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map((n) => LETTERS[n % LETTERS.length]).join('');
+/** 房號是 4 位數字，第一位不會是 0 */
+export const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 9000 + 1000);
+export const cleanCode = (s) => String(s ?? '').replace(/\D/g, '').slice(0, 4);
+/** 邀請連結裡的房號，格式不對就當作沒有 */
+export const invitedCode = (hash) => /^#(\d{4})$/.exec(hash)?.[1] ?? '';
 const cleanName = (s) => [...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, 8).join('') || '旅客';
 const cleanLook = (n) => (Number.isInteger(n) && n >= 0 && n < LOOKS ? n : 0);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

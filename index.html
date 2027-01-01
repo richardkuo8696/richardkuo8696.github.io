@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW" data-ui="5">
+<html lang="zh-Hant-TW" data-ui="6">
 <head>
 <meta charset="utf-8">
 <title>遊戲廳</title>
@@ -40,7 +40,7 @@ svg.i{flex:none;width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-
 /* 看板：開房間、房間裡的人 */
 #panel{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:calc(100% - 24px)}
 form,.bar,.end,#byCode,#people{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px}
-#code{width:104px;text-transform:uppercase}
+#code{width:132px}
 #hint{color:#d5d4f2;text-align:center}
 #hint:empty,#people:empty{display:none}
 #invite,.bar .round{display:inline-flex;align-items:center;justify-content:center;gap:8px}
@@ -78,7 +78,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(var(--cols),var(--card));g
 .playing #invite b{font-size:18px}.playing .bar .round{width:42px}.playing .bar svg.i{width:18px;height:18px}
 .playing #count{color:var(--cream)}.playing #count svg{vertical-align:-3px}
 .playing #count,.playing.host #switch,.picking.host #switch{display:inline-block}.playing #again.round{display:inline-flex}
-.playing #game,.picking #game{display:block;width:100%;flex:1;min-height:0;position:relative}
+.playing #game,.picking #game{display:block;width:100%;flex:1;min-height:0;position:relative;overflow:hidden}
 .picking #game{position:fixed;inset:0;visibility:hidden;z-index:-2}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 /* 遊戲還在載入時先看到它的圖和名字 */
@@ -125,7 +125,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   <form id="enter" class="out" autocomplete="off">
     <input id="name" maxlength="8" placeholder="你的名字" aria-label="你的名字">
     <button id="create" type="submit" class="main">開房間</button>
-    <span id="byCode"><input id="code" maxlength="5" placeholder="房號" aria-label="房號" autocapitalize="characters"><button id="join" type="button">加入</button></span>
+    <span id="byCode"><input id="code" inputmode="numeric" maxlength="4" placeholder="4 位數房號" aria-label="4 位數房號"><button id="join" type="button">加入</button></span>
   </form>
   <div class="in bar">
     <button id="invite"><b id="roomCode"></b><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v8h14v-8"/></svg><span>邀請</span></button>
